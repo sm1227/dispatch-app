@@ -1,0 +1,1362 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<title>배차 관리</title>
+<meta name="theme-color" content="#1f6f4a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="배차">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
+<style>
+  :root{
+    --bg:#f2f4f6; --panel:#fff; --line:#e4e8ec; --line2:#eef1f4;
+    --ink:#17202a; --muted:#6b7785; --accent:#1f6f4a; --accent-soft:#e8f3ed;
+    --warn:#b4530a; --danger:#d0392b;
+    --tab:calc(58px + env(safe-area-inset-bottom));
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;overscroll-behavior-y:none}
+  body{background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;
+    font-family:"Pretendard","Apple SD Gothic Neo","Malgun Gothic",-apple-system,BlinkMacSystemFont,sans-serif;
+    padding-bottom:var(--tab)}
+  button,input,select,textarea{font-family:inherit;font-size:16px;color:inherit}
+  input,textarea{-webkit-appearance:none}
+
+  /* ── 상단 ── */
+  header{position:sticky;top:0;z-index:40;background:var(--accent);color:#fff;
+    padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+  .htop{display:flex;align-items:center;gap:8px}
+  .htitle{font-weight:800;font-size:17px;letter-spacing:-.3px;flex:1}
+  .hsub{font-size:12.5px;opacity:.85;margin-top:2px}
+  .hbtn{background:rgba(255,255,255,.16);border:none;color:#fff;border-radius:8px;
+    padding:7px 11px;font-size:13px;font-weight:600}
+  .hbtn:active{background:rgba(255,255,255,.3)}
+
+  /* ── 탭 ── */
+  nav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(4,1fr);
+    background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav button{border:none;background:none;padding:7px 0 6px;color:var(--muted);font-size:11px;font-weight:600;
+    display:flex;flex-direction:column;align-items:center;gap:3px}
+  nav button i{font-style:normal;font-size:19px;line-height:1}
+  nav button.on{color:var(--accent)}
+  nav button .bdg{position:absolute;transform:translate(14px,-4px);background:var(--danger);color:#fff;
+    border-radius:10px;font-size:10px;padding:0 5px;font-weight:700}
+
+  /* ── 공통 ── */
+  main{padding:12px 12px 20px}
+  .page{display:none}.page.on{display:block}
+  .card{background:var(--panel);border-radius:14px;padding:14px;margin-bottom:12px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05)}
+  .card h3{margin:0 0 10px;font-size:14px;font-weight:800;display:flex;align-items:center;gap:7px}
+  .card h3 .g{flex:1}
+  .hint{font-size:13px;color:var(--muted);line-height:1.65}
+  .btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:11px 14px;
+    font-weight:700;font-size:14.5px;width:100%}
+  .btn:active{background:#f2f4f6}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:active{background:#18583b}
+  .btn.sm{width:auto;padding:7px 11px;font-size:13px;border-radius:9px;font-weight:600}
+  .btn.ghost{border-color:transparent;background:#f2f4f6;color:var(--muted)}
+  .btn:disabled{opacity:.45}
+  .row{display:flex;gap:8px}
+  .inp{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff}
+  .inp:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+  label.fl{display:block;font-size:12px;color:var(--muted);font-weight:600;margin:0 0 4px 2px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:5px 11px;font-size:13px;color:var(--muted)}
+  .chip.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent);font-weight:700}
+
+  /* ── 사진 ── */
+  #drop{border:2px dashed #ccd4db;border-radius:12px;background:#fafbfc;padding:26px 12px;
+    text-align:center;color:var(--muted);font-size:14px}
+  #preview{display:none}
+  #preview img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}
+  #ocrlog{font-size:13px;color:var(--muted);margin-top:9px}
+  .bar{height:5px;background:var(--line2);border-radius:3px;overflow:hidden;margin-top:8px;display:none}
+  .bar>i{display:block;height:100%;width:0;background:var(--accent);transition:width .25s}
+
+  /* ── 목록 ── */
+  .item{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:9px;background:#fff}
+  .item.none{border-color:#f2c9c4;background:#fffafa}
+  .ihead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+  .vno{font-weight:800;font-size:15px;letter-spacing:-.2px}
+  .vkind{font-size:11.5px;color:var(--muted);background:#f2f4f6;border-radius:6px;padding:1px 6px;font-weight:700}
+  .del{border:none;background:none;color:#c4ccd3;font-size:19px;padding:2px 4px;margin-left:auto}
+  .sub{font-size:13px;color:var(--muted);margin-top:6px;white-space:pre-wrap;word-break:break-word}
+  .grp{font-size:12.5px;font-weight:800;color:var(--accent);margin:16px 2px 7px;display:flex;align-items:center;gap:7px}
+  .grp:before{content:'';width:3px;height:13px;background:var(--accent);border-radius:2px}
+  .mv{border:1px solid var(--line);background:#fff;border-radius:8px;color:var(--muted);font-size:13px;padding:5px 9px}
+
+  /* ── 카톡 미리보기 ── */
+  .kk{background:#8fa9bf;border-radius:12px;padding:14px 12px 18px}
+  .kkname{font-size:11.5px;color:rgba(255,255,255,.9);margin:0 0 6px 4px;font-weight:700}
+  .bubble{background:#fff;border-radius:4px 14px 14px 14px;padding:12px 13px;
+    box-shadow:0 1px 2px rgba(0,0,0,.13)}
+  .bubble pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.72;
+    font-family:inherit;color:#17202a}
+  .sticky{position:sticky;bottom:calc(var(--tab) + 8px);z-index:30;margin-top:12px}
+
+  .toast{position:fixed;left:50%;bottom:calc(var(--tab) + 20px);transform:translateX(-50%) translateY(10px);
+    background:#17202a;color:#fff;padding:11px 18px;border-radius:24px;font-size:14px;font-weight:700;
+    opacity:0;pointer-events:none;transition:.2s;z-index:100;max-width:90vw;text-align:center}
+  .toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+  dialog{border:none;border-radius:16px;padding:0;width:min(94vw,520px);
+    box-shadow:0 20px 60px rgba(0,0,0,.3)}
+  dialog::backdrop{background:rgba(15,23,32,.6)}
+  dialog .dh{display:flex;padding:12px 14px;border-bottom:1px solid var(--line);align-items:center;gap:8px;font-weight:800;font-size:15px}
+  dialog .db{padding:14px}
+  dialog img{display:block;width:100%}
+  dialog textarea{width:100%;min-height:180px;border:1px solid var(--line);border-radius:10px;padding:11px;
+    resize:vertical;font-size:14px;font-family:ui-monospace,Consolas,monospace}
+  .empty{text-align:center;color:var(--muted);font-size:14px;padding:26px 10px;line-height:1.7}
+</style>
+</head>
+<body>
+<div id="bootwarn" style="position:fixed;left:0;right:0;top:0;z-index:9999;background:#b4231a;color:#fff;
+  padding:14px 16px;font-size:14px;line-height:1.6;font-family:sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.3)">
+  <b>카카오톡 안에서 열었습니다 — 버튼이 동작하지 않습니다.</b><br>
+  카톡에서 파일을 <b>저장</b>한 뒤, <b>내 파일 → Download → 이 파일 → Chrome</b> 으로 여세요.
+  <span style="display:block;margin-top:6px;opacity:.85;font-size:12.5px">
+    Chrome이 안 보이면 Chrome 주소창에 직접 입력 :
+    <b>file:///sdcard/Download/dispatch-app.html</b><br>
+    한 번 연 뒤 Chrome 메뉴(&#8942;) → <b>홈 화면에 추가</b> 해두면 다음부터 한 번에 열립니다.</span>
+</div>
+
+
+<header>
+  <div class="htop">
+    <div>
+      <div class="htitle" id="hTitle">배차 관리</div>
+      <div class="hsub" id="hSub"></div>
+    </div>
+    <span style="flex:1"></span>
+    <button class="hbtn" id="btnSetup">설정</button>
+  </div>
+</header>
+
+<main>
+  <!-- ① 사진 -->
+  <section class="page on" id="p-photo">
+    <div class="card">
+      <h3>배차표 사진<span class="g"></span><span class="hint" id="sumGrid"></span></h3>
+      <div id="drop">사진을 눌러 촬영하거나 앨범에서 선택</div>
+      <input type="file" id="file" accept="image/*" hidden>
+      <input type="file" id="fileCam" accept="image/*" capture="environment" hidden>
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm" style="flex:1" id="btnCam">📷 촬영</button>
+        <button class="btn sm" style="flex:1" id="btnPick">🖼 앨범</button>
+      </div>
+      <div class="hint" id="noimgHint" style="margin-top:10px">사진을 넣으면 <b>차종(번호)</b>과 배출현장을 읽어 아래 목록을 만들어 줍니다.</div>
+      <div id="preview" style="margin-top:12px">
+        <img id="pimg" alt="배차표">
+        <div class="bar" id="bar"><i></i></div>
+        <div id="ocrlog"></div>
+        <button class="btn primary" style="margin-top:10px" id="btnOcr">배차표 읽기</button>
+        <button class="btn ghost sm" style="width:100%;margin-top:7px" id="btnClearImg">사진 지우기</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>차량 · 담당기사<span class="g"></span>
+        <button class="btn ghost sm" id="btnAddRow">+ 차량</button></h3>
+      <div id="vehList"></div>
+      <button class="btn ghost sm" style="width:100%;margin-top:4px" id="btnPaste">차량번호 직접 입력</button>
+    </div>
+  </section>
+
+  <!-- ② 명단 -->
+  <section class="page" id="p-roster">
+    <div class="card">
+      <h3>기사 명단<span class="g"></span><button class="btn ghost sm" id="btnAddDriver">+ 추가</button></h3>
+      <div class="hint" style="margin-bottom:10px">차량번호를 등록해 두면 사진을 읽을 때 담당기사가 자동으로 들어갑니다.</div>
+      <div id="roster"></div>
+    </div>
+    <div class="card">
+      <h3>배출현장 시간대</h3>
+      <div id="slotbox"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn ghost sm" style="flex:1" id="slotAdd">+ 현장 추가</button>
+        <button class="btn ghost sm" style="flex:1" id="slotDel">− 줄이기</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>명단 백업</h3>
+      <div class="hint" style="margin-bottom:9px">휴대폰과 PC는 저장소가 달라 명단이 공유되지 않습니다. 아래 글자를 복사해 옮기세요.</div>
+      <div class="row">
+        <button class="btn sm" style="flex:1" id="btnExp">내보내기</button>
+        <button class="btn sm" style="flex:1" id="btnImp">가져오기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ③ 일정 -->
+  <section class="page" id="p-sched">
+    <div class="card">
+      <h3>일정표<span class="g"></span><span class="hint" id="sumSched"></span></h3>
+      <div class="row">
+        <button class="btn sm" style="flex:1" id="btnGen">배차표에서 만들기</button>
+        <button class="btn sm" style="flex:1" id="btnAddEntry">+ 일정</button>
+      </div>
+    </div>
+    <div id="schedList"></div>
+    <div class="card">
+      <h3>맨 아래 공지</h3>
+      <textarea id="notice" class="inp" style="min-height:70px"
+        placeholder="국도화학 상차있어서 시간되시는분 상차부탁드려요! 뉴대성 6271"></textarea>
+    </div>
+  </section>
+
+  <!-- ④ 공유 -->
+  <section class="page" id="p-share">
+    <div class="card">
+      <h3>보낼 내용</h3>
+      <div class="chips" id="fmtChips" style="margin-bottom:9px">
+        <button class="chip on" data-fmt="clean">깔끔형</button>
+        <button class="chip" data-fmt="hash">기존 ##형식</button>
+      </div>
+      <div class="chips">
+        <button class="chip on" data-opt="optShort">이름 줄여쓰기</button>
+        <button class="chip on" data-opt="optVeh">차량번호</button>
+        <button class="chip on" data-opt="optSkip">미배치 숨김</button>
+      </div>
+    </div>
+    <div class="kk"><div class="kkname">우리회사 단톡방</div>
+      <div class="bubble"><pre id="out"></pre></div></div>
+    <div class="sticky">
+      <button class="btn primary" id="btnShare">카톡으로 보내기</button>
+      <button class="btn" style="margin-top:8px" id="btnCopy">텍스트 복사</button>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <button data-p="photo" class="on"><i>📷</i>배차표</button>
+  <button data-p="roster"><i>👥</i>기사명단</button>
+  <button data-p="sched"><i>📝</i>일정표</button>
+  <button data-p="share"><i>💬</i>공유</button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<!-- 숨은 옵션(공유 화면 칩과 연동) -->
+<div style="display:none">
+  <input type="radio" name="fmt" value="clean" checked><input type="radio" name="fmt" value="hash">
+  <input type="checkbox" id="optShort" checked><input type="checkbox" id="optVeh" checked>
+  <input type="checkbox" id="optSkip" checked>
+  <span id="dow"></span>
+</div>
+
+<dialog id="dlgImg"><div class="dh"><span style="flex:1">배차표</span><button class="btn sm" onclick="dlgImg.close()">닫기</button></div><img id="bigimg"></dialog>
+
+<dialog id="dlgSetup">
+  <div class="dh"><span style="flex:1">설정</span><button class="btn sm" onclick="dlgSetup.close()">닫기</button></div>
+  <div class="db">
+    <label class="fl">회사</label><input id="company" class="inp" placeholder="태양환경산업">
+    <label class="fl" style="margin-top:11px">배차일자</label><input id="date" type="date" class="inp">
+    <div class="row" style="margin-top:14px">
+      <button class="btn sm" style="flex:1" id="btnSample">샘플</button>
+      <button class="btn sm" style="flex:1" id="btnReset">초기화</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgPaste">
+  <div class="dh"><span style="flex:1" id="pasteTitle">차량번호 직접 입력</span><button class="btn sm" onclick="dlgPaste.close()">닫기</button></div>
+  <div class="db">
+    <div class="hint" style="margin-bottom:8px" id="pasteHint">
+      엑셀 표를 붙여넣거나, 한 줄에 차량 하나씩 <code>집게(1936)</code> 형태로 넣으세요.
+    </div>
+    <textarea id="pasteArea"></textarea>
+    <button class="btn primary" style="margin-top:10px" id="btnPasteApply">불러오기</button>
+  </div>
+</dialog>
+
+<dialog id="dlgEntry">
+  <div class="dh"><span style="flex:1">일정 수정</span><button class="btn sm" onclick="dlgEntry.close()">닫기</button></div>
+  <div class="db">
+    <label class="fl">담당기사</label><input id="eDrv" class="inp" list="rosterList" placeholder="미배치">
+    <div class="row" style="margin-top:11px">
+      <div style="flex:1"><label class="fl">시간대</label><input id="eSlot" class="inp" list="slotPresets" placeholder="오전"></div>
+      <div style="width:110px"><label class="fl">차량</label><input id="eVeh" class="inp" placeholder="2067"></div>
+    </div>
+    <label class="fl" style="margin-top:11px">현장</label><input id="eSite" class="inp" placeholder="고양쿠팡">
+    <label class="fl" style="margin-top:11px">상차 · 비고</label><input id="eLoad" class="inp" placeholder="🚛 코어엔텍7031 상차">
+    <label class="fl" style="margin-top:11px">📋 메모</label><textarea id="eNote" class="inp" style="min-height:80px"></textarea>
+    <button class="btn primary" style="margin-top:13px" id="eSave">저장</button>
+  </div>
+</dialog>
+
+<script>
+/* ── 화면에 보이는 오류 표시 (개발자도구 없이 원인 확인용) ── */
+function bootMsg(html, ok){
+  const b=document.getElementById('bootwarn');
+  if(!b) return;
+  if(ok){ b.style.display='none'; return; }
+  b.style.display='block';
+  b.innerHTML=html;
+}
+/** 스크립트가 끝까지 실행됐음을 눈으로 확인시켜 준다 */
+function bootOK(){
+  const b=document.getElementById('bootwarn');
+  if(!b) return;
+  b.style.background='#1f6f4a';
+  b.innerHTML='정상 실행 중입니다 &#10003; <span style="opacity:.85;font-size:12.5px">'
+    +'버전 2026-08-26 a  ·  이 안내는 3초 뒤 사라집니다</span>';
+  setTimeout(()=>{ b.style.display='none'; }, 3000);
+}
+window.onerror=function(msg,src,line){
+  bootMsg('<b>오류가 나서 멈췄습니다.</b><br>'+String(msg)+'<br><span style="opacity:.85;font-size:12.5px">'
+    +(line?('줄 '+line):'')+' · 이 문구를 그대로 알려주세요.</span>');
+  return false;
+};
+window.addEventListener('unhandledrejection',e=>{
+  bootMsg('<b>처리 중 오류가 났습니다.</b><br>'+String(e.reason && e.reason.message || e.reason));
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   배차 관리 · 모바일
+   핵심 로직(차량 인식·격자 검출·일정 변환)은 웹 버전과 동일합니다.
+   ═══════════════════════════════════════════════════════════════ */
+const LS_STATE='dispatch.state.v1', LS_ROSTER='dispatch.roster.v1';
+const DOW=['일','월','화','수','목','금','토'];
+const SLOT_PRESETS=['오전','오후','야간','추가'];
+
+let state={ company:'', date:'', slots:['오전','오후','추가'], rows:[], entries:[], notice:'', img:null };
+let roster=[];
+
+function $(s){ return document.querySelector(s); }
+function esc(s){ return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function blankRow(){ return { veh:'', drv:'', cells:state.slots.map(()=>'') }; }
+
+let tt;
+function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.add('on'); clearTimeout(tt); tt=setTimeout(()=>t.classList.remove('on'),2000); }
+function log(m){ $('#ocrlog').innerHTML=m; }
+function prog(p){
+  const b=$('#bar');
+  if(p==null){ b.style.display='none'; return; }
+  b.style.display='block'; b.firstElementChild.style.width=Math.round(p*100)+'%';
+}
+function autoSize(){}   /* 모바일에서는 카드형이라 필요 없음 */
+
+/* ── 저장 ── */
+function save(){
+  try{
+    localStorage.setItem(LS_STATE, JSON.stringify(state));
+    localStorage.setItem(LS_ROSTER, JSON.stringify(roster));
+  }catch(e){ try{ localStorage.setItem(LS_STATE, JSON.stringify(Object.assign({},state,{img:null}))); }catch(_){ } }
+}
+function load(){
+  try{
+    const s=JSON.parse(localStorage.getItem(LS_STATE)||'null');
+    if(s && Array.isArray(s.rows)) state=Object.assign(state,s);
+    if(!Array.isArray(state.entries)) state.entries=[];
+    const r=JSON.parse(localStorage.getItem(LS_ROSTER)||'null');
+    if(Array.isArray(r)) roster=r;
+  }catch(e){}
+}
+
+const VEH_CORE  = '([가-힣]{1,5}(?:\\s?[가-힣]{1,5})?)\\s*[（(\\[{]\\s*(\\d{4})\\s*[)）\\]}]';
+const VEH_HEAD  = new RegExp('^\\s*' + VEH_CORE);
+const LOAD_END  = /상\s*차$/;
+const JOSA_CONT = /^(?:에|가|이|를|을|으로|에서)(?=\s|상)/;
+
+
+
+const LOAD_RE = /([가-힣A-Za-z]{2,10})\s*(?:암롤|집게|카고|리프트|상차집게)\s*[（(\[]\s*(\d{4})\s*[)）\]]/g;
+
+const DEFAULT_SLOTS=['오전','오후','추가','야간'];
+
+const TESS_URL='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+
+const BAR='━'.repeat(14);
+
+let ocrRaw='', ocrDiag='';
+
+function todayISO(){ const d=new Date(); return new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+
+function vehNo(v){ const m=(v||'').match(/(\d{3,4})/); return m?m[1]:''; }
+
+function vehKind(v){ const m=(v||'').match(/^\s*([가-힣]+)/); return m?m[1]:''; }
+
+function normVeh(t){
+  return (t||'').replace(/[（(\[{]\s*([0-9OolIiSsBbZz]{4})\s*[)）\]}]/g, (m,g)=>
+    '(' + g.replace(/[Oo]/g,'0').replace(/[lIi]/g,'1').replace(/[Ss]/g,'5')
+           .replace(/[Bb]/g,'8').replace(/[Zz]/g,'2') + ')');
+}
+
+function vehStart(line){
+  const t = normVeh((line||'').trim());
+  const m = t.match(VEH_HEAD);
+  if(!m) return null;
+  const kind = m[1].replace(/\s+/g,'');
+  if(kind.length < 2) return null;                                  // '롤(6271)' 같은 조각 배제
+  const rest = t.slice(m[0].length).trim();
+  if(/^(?:에|가|이|를|을|으로)?\s*상\s*차/.test(rest)) return null;   // '…암롤(2222)에 상차'
+  if(/^[\/／]/.test(rest)) return null;                              // '…암롤(2222)/태양…'
+  return { veh: kind + '(' + m[2] + ')', rest };
+}
+
+function joinWrapped(lines){
+  const out=[];
+  lines.map(l=>(l||'').replace(/\s+/g,' ').trim()).filter(Boolean).forEach(l=>{
+    if(!out.length){ out.push(l); return; }
+    if(vehStart(l) || /^[\/／]/.test(l)){ out.push(l); return; }     // 새 차량 · 새 줄(/직상차)
+    const prev = out[out.length-1];
+    const cont = JOSA_CONT.test(l) || /^상\s*차/.test(l)             // '에 상차'가 넘어온 경우
+              || (!/[)\]）」]$/.test(prev) && !LOAD_END.test(prev));  // 앞줄이 항목 끝이 아님
+    if(cont) out[out.length-1] = prev + l;
+    else out.push(l);
+  });
+  return out.join('\n');
+}
+
+function splitByLoad(text){
+  const s = (text||'').replace(/\s+/g,' ').trim();
+  if(!s) return [];
+  const out=[]; let last=0; const re=/상\s*차/g; let m;
+  while((m = re.exec(s))){ out.push(s.slice(last, m.index+m[0].length).trim()); last = m.index+m[0].length; }
+  const tail = s.slice(last).replace(/^[\s,·]+/,'').trim();
+  if(tail) out.push(tail);
+  return out.filter(Boolean);
+}
+
+function cellEntries(text){
+  const out=[];
+  joinWrapped((text||'').split('\n')).split('\n').forEach(l=>{
+    l = l.trim(); if(!l) return;
+    // '/직상차' · '/5시반' 처럼 '/'로 시작하는 줄은 앞 항목에 붙은 부가정보
+    if(/^[\/／]/.test(l) && out.length){ out[out.length-1] += '\n' + l; return; }
+    const parts = splitByLoad(l);
+    if(parts.length > 1) out.push(...parts); else out.push(l);
+  });
+  return out;
+}
+
+function cleanCell(t){ return joinWrapped((t||'').split('\n')); }
+
+function parseText(raw){
+  const lines = raw.replace(/\r/g,'').split('\n').map(l=>l.trimEnd()).filter(l=>l.trim());
+  if(!lines.length) return null;
+  // 탭/파이프가 없으면 차량·상차 규칙으로 읽는다 (OCR 원문 붙여넣기)
+  if(!lines.some(l=>/\t|\|/.test(l))) return parseByRules(lines);
+
+  const rows=[]; let maxc=0;
+  for(const line of lines){
+    let parts = line.includes('\t') ? line.split('\t') : line.split(/\s*\|\s*/);
+    parts = parts.map(p=>p.replace(/\\n|\/\/|<br>/g,'\n').trim());
+    if(parts.length < 2) continue;
+    if(/^(기사명|차량|번호|구분)$/.test(parts[0]) || parts.slice(1).every(p=>/^배출현장/.test(p))) continue;
+    maxc = Math.max(maxc, parts.length-1);
+    rows.push({ veh:parts[0], drv:'', cells:parts.slice(1) });
+  }
+  if(!rows.length) return null;
+  return { rows, cols: Math.max(maxc,1) };
+}
+
+function parseByRules(lines){
+  const rows=[]; let cur=null, company='', date='';
+  lines.forEach(l=>{
+    const v = vehStart(l);
+    if(v){ cur = { veh:v.veh, drv:'', buf: v.rest ? [v.rest] : [] }; rows.push(cur); return; }
+    if(cur){ cur.buf.push(l); return; }
+    const t = l.replace(/\s+/g,'');
+    const mc = t.match(/^(?:회사|업체)[:：]?(.+)$/);   if(mc && !company) company = mc[1];
+    const md = l.match(/(20\d{2})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})/);
+    if(md && !date) date = `${md[1]}-${String(+md[2]).padStart(2,'0')}-${String(+md[3]).padStart(2,'0')}`;
+  });
+  if(!rows.length) return null;
+  rows.forEach(r=>{ r.cells = cellEntries(r.buf.join('\n')); delete r.buf; });
+  const cols = Math.max(1, ...rows.map(r=>r.cells.length));
+  return { rows, cols, company, date, needsFix: rows.some(r=>r.cells.length !== cols) };
+}
+
+function applyParsed(p){
+  const want = Math.max(1, p.cols|0);
+  while(state.slots.length < want) state.slots.push(DEFAULT_SLOTS[state.slots.length] || `현장${state.slots.length+1}`);
+  if(state.slots.length > want) state.slots = state.slots.slice(0, want);
+  state.rows = p.rows.map(r=>({
+    veh:r.veh, drv:'',
+    cells: Array.from({length:state.slots.length},(_,i)=>r.cells[i]||'')
+  }));
+  const n = autoAssign(true);
+  renderGrid(); save();
+  toast(`${state.rows.length}대 불러옴${n?` · 기사 ${n}명 자동배치`:''}`);
+  if(p.needsFix) log(($('#ocrlog').innerHTML?$('#ocrlog').innerHTML+'<br>':'')
+    + '<b style="color:#b4530a">배출현장 칸 위치가 어긋났을 수 있습니다 — 표에서 확인해주세요.</b>');
+}
+
+function autoAssign(force){
+  let n = 0;
+  state.rows.forEach(r=>{
+    if(r.drv && !force) return;
+    const hit = roster.find(x=>x.no && x.no === vehNo(r.veh));
+    if(hit && hit.name && r.drv !== hit.name){ r.drv = hit.name; n++; }
+  });
+  if(n){ renderGrid(); save(); }
+  return n;
+}
+
+function cellsToTSV(cells){ return cells.map(r=>r.map(c=>(c||'').replace(/\n/g,'//')).join('\t')).join('\n'); }
+
+function loadScript(src){
+  return new Promise((ok,ng)=>{
+    const s=document.createElement('script'); s.src=src; s.onload=ok;
+    s.onerror=()=>ng(new Error('스크립트를 불러오지 못했습니다(인터넷 연결 확인)'));
+    document.head.appendChild(s);
+  });
+}
+
+function loadImg(src){
+  return new Promise((ok,ng)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=()=>ng(new Error('이미지를 읽지 못했습니다')); i.src=src; });
+}
+
+function toCanvas(img){
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  c.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0);
+  return c;
+}
+
+function grayData(cv){
+  return cv.getContext('2d',{willReadFrequently:true}).getImageData(0,0,cv.width,cv.height).data;
+}
+
+function runsToLines(cnt, need, maxThick){
+  const res=[]; let s=-1;
+  for(let i=0;i<=cnt.length;i++){
+    const on = i<cnt.length && cnt[i]>=need;
+    if(on){ if(s<0) s=i; }
+    else if(s>=0){ if(i-s <= maxThick) res.push(Math.round((s+i-1)/2)); s=-1; }
+  }
+  return res;
+}
+
+function dedupeLines(arr, minGap){
+  const out=[];
+  arr.slice().sort((a,b)=>a-b).forEach(v=>{ if(!out.length || v-out[out.length-1] >= minGap) out.push(v); });
+  return out;
+}
+
+function lumaOf(cv){
+  const W=cv.width, H=cv.height, d=grayData(cv), L=new Uint8Array(W*H);
+  for(let i=0,p=0;i<L.length;i++,p+=4)
+    L[i] = d[p+3]<40 ? 255 : (d[p]*299 + d[p+1]*587 + d[p+2]*114)/1000;
+  return L;
+}
+
+function detectGrid(L, W, H, delta){
+  const TOL=2;
+  const colBest=new Int32Array(W), colCur=new Int32Array(W), colGap=new Int32Array(W);
+  const rowBest=new Int32Array(H);
+  for(let y=0;y<H;y++){
+    const yo=y*W, up=yo-2*W, dn=yo+2*W;
+    let cur=0, gap=0, best=0;
+    for(let x=0;x<W;x++){
+      const v=L[yo+x];
+      const vEdge = x>=2 && x<W-2 && L[yo+x-2]-v >= delta && L[yo+x+2]-v >= delta;
+      const hEdge = y>=2 && y<H-2 && L[up+x]-v   >= delta && L[dn+x]-v   >= delta;
+      if(hEdge){ cur+=gap+1; gap=0; if(cur>best) best=cur; }
+      else if(++gap > TOL){ cur=0; gap=0; }
+      if(vEdge){ colCur[x]+=colGap[x]+1; colGap[x]=0; if(colCur[x]>colBest[x]) colBest[x]=colCur[x]; }
+      else if(++colGap[x] > TOL){ colCur[x]=0; colGap[x]=0; }
+    }
+    rowBest[y]=best;
+  }
+  const thickV = Math.max(4, Math.round(W*0.008)), thickH = Math.max(4, Math.round(H*0.012));
+  let V = dedupeLines(runsToLines(colBest, H*0.45, thickV), Math.max(6, W*0.02));
+  let Hr= dedupeLines(runsToLines(rowBest, W*0.45, thickH), Math.max(6, H*0.012));
+  if(V.length && V[0] > 10) V.unshift(0);
+  if(V.length && W-1-V[V.length-1] > 10) V.push(W-1);
+  if(Hr.length && Hr[0] > 10) Hr.unshift(0);
+  if(Hr.length && H-1-Hr[Hr.length-1] > 10) Hr.push(H-1);
+  if(V.length < 3 || Hr.length < 3 || V.length > 24 || Hr.length > 80) return null;
+  return { V, Hr, delta };
+}
+
+function detectGridAuto(cv){
+  const W=cv.width, H=cv.height, L=lumaOf(cv);
+  let best=null;
+  [34,24,16,10,6].forEach(delta=>{
+    const g = detectGrid(L, W, H, delta);
+    if(!g) return;
+    const cols = g.V.filter((v,i)=>i && v-g.V[i-1] >= 24).length;   // 너무 좁은 칸은 제외
+    const rows = g.Hr.filter((v,i)=>i && v-g.Hr[i-1] >= 18).length;
+    if(cols < 2 || rows < 2) return;
+    const score = Math.min(cols,8)*20 + rows;
+    if(!best || score > best.score) best = Object.assign({score, cols, rows}, g);
+  });
+  return best;
+}
+
+function inkCount(cv, x0,y0,x1,y1){
+  const w=Math.max(1,x1-x0), h=Math.max(1,y1-y0);
+  const d = cv.getContext('2d',{willReadFrequently:true}).getImageData(x0,y0,w,h).data;
+  let n=0;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]<40) continue;
+    if((d[i]*299+d[i+1]*587+d[i+2]*114)/1000 < 170) n++;
+  }
+  return n;
+}
+
+function cropCanvas(cv, x0,y0,x1,y1, scale){
+  const w=Math.max(1,x1-x0), h=Math.max(1,y1-y0);
+  const c=document.createElement('canvas');
+  c.width=Math.round(w*scale); c.height=Math.round(h*scale);
+  const g=c.getContext('2d');
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high';
+  g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height);
+  g.drawImage(cv, x0,y0,w,h, 0,0,c.width,c.height);
+  return c;
+}
+
+function extractWords(data){
+  const out=[];
+  const push=(t,x0,y0,x1,y1)=>{ t=(t||'').trim(); if(t) out.push({t,x0,y0,x1,y1}); };
+  if(Array.isArray(data.words) && data.words.length)
+    data.words.forEach(w=>push(w.text,w.bbox.x0,w.bbox.y0,w.bbox.x1,w.bbox.y1));
+  if(!out.length && Array.isArray(data.blocks))
+    data.blocks.forEach(b=>(b.paragraphs||[]).forEach(p=>(p.lines||[]).forEach(l=>(l.words||[]).forEach(
+      w=>push(w.text,w.bbox.x0,w.bbox.y0,w.bbox.x1,w.bbox.y1)))));
+  if(!out.length && typeof data.tsv === 'string')
+    data.tsv.split('\n').forEach(r=>{
+      const c=r.split('\t'); if(c.length<12 || c[0]!=='5') return;
+      const L=+c[6],T=+c[7],W=+c[8],H=+c[9];
+      if(isNaN(L)) return;
+      push(c.slice(11).join('\t'), L,T,L+W,T+H);
+    });
+  return out;
+}
+
+function median(a){ if(!a.length) return 0; const b=a.slice().sort((x,y)=>x-y); return b[Math.floor(b.length/2)]; }
+
+function wordsToLines(ws, medH){
+  if(!ws.length) return [];
+  const s = ws.slice().sort((a,b)=>a.y0-b.y0 || a.x0-b.x0);
+  const lines=[]; let cur=[s[0]], bot=s[0].y1;
+  for(let i=1;i<s.length;i++){
+    if(s[i].y0 > bot - medH*0.35){ lines.push(cur); cur=[s[i]]; bot=s[i].y1; }
+    else { cur.push(s[i]); bot=Math.max(bot,s[i].y1); }
+  }
+  lines.push(cur);
+  return lines.map(l=>{
+    const w=l.slice().sort((a,b)=>a.x0-b.x0);
+    return { t:w.map(x=>x.t).join(' ').replace(/\s+/g,' ').trim(),
+             y0:Math.min(...w.map(x=>x.y0)), y1:Math.max(...w.map(x=>x.y1)) };
+  });
+}
+
+function guessColBounds(words, medH){
+  const heads = words.filter(w=>/배출|현장/.test(w.t)).sort((a,b)=>a.x0-b.x0);
+  if(heads.length >= 2){
+    const cs=[];
+    heads.forEach(h=>{ if(!cs.length || h.x0-cs[cs.length-1] > medH*3) cs.push(h.x0); });
+    if(cs.length >= 2) return [0, ...cs.map(x=>x-medH*0.6)];
+  }
+  const W = Math.max(...words.map(w=>w.x1));
+  const step=4, n=Math.ceil(W/step)+2, occ=new Uint8Array(n);
+  words.forEach(w=>{ for(let i=Math.floor(w.x0/step);i<=Math.floor(w.x1/step)&&i<n;i++) occ[i]=1; });
+  const gapMin = Math.max(10, medH*0.7);
+  const b=[0]; let run=0;
+  for(let i=0;i<n;i++){
+    if(!occ[i]) run++;
+    else { if(run*step >= gapMin && i*step > 10) b.push((i-run/2)*step); run=0; }
+  }
+  return b.length >= 2 ? b : null;
+}
+
+function tableFromCells(cells){
+  // 빈 열 제거
+  const nC = Math.max(...cells.map(r=>r.length));
+  const keep = [];
+  for(let c=0;c<nC;c++) if(cells.some(r=>(r[c]||'').trim())) keep.push(c);
+  let grid = cells.map(r=>keep.map(c=>(r[c]||'').trim())).filter(r=>r.some(v=>v));
+  if(!grid.length || grid[0].length < 2) return null;
+
+  // 회사 / 배차일자 / 헤더 행 찾기
+  let company='', date='', headIdx=-1;
+  grid.forEach((r,i)=>{
+    if(headIdx<0 && r.filter(v=>/배\s*출|현\s*장/.test(v)).length >= 2) headIdx = i;
+    if(/회\s*사|업\s*체/.test(r[0]) && r[1]) company = r[1].replace(/\s+/g,'');
+    const m = r.join(' ').match(/(20\d{2})\s*[-.\/년]\s*(\d{1,2})\s*[-.\/월]\s*(\d{1,2})/);
+    if(!date && m) date = `${m[1]}-${String(+m[2]).padStart(2,'0')}-${String(+m[3]).padStart(2,'0')}`;
+  });
+
+  let head=null, body;
+  if(headIdx >= 0){ head = grid[headIdx]; body = grid.slice(headIdx+1); }
+  else body = grid.filter(r => !/^(회사|업체|배차일자|일자|기사명|차량)$/.test(r[0].replace(/\s+/g,'')));
+
+  const rows = []; let merged = 0;
+  body.forEach(r=>{
+    const c0 = (r[0]||'').trim(), rest = r.slice(1);
+    const starts = c0.split('\n').map(vehStart).filter(Boolean);
+
+    // ① 가로 격자선을 놓쳐 여러 대가 한 칸에 뭉친 경우 — 차량 규칙으로 행을 되살린다
+    if(starts.length >= 2){
+      const n = starts.length;
+      const split = rest.map(v=>{
+        const e = cellEntries(v);
+        if(!e.length) return Array(n).fill('');
+        if(e.length === n) return e;                       // 항목 수 = 차량 수 → 1:1
+        merged++;
+        if(e.length < n) return e.concat(Array(n-e.length).fill(''));   // 아래쪽 행이 빈 것으로 봄
+        return e.slice(0,n-1).concat(e.slice(n-1).join('\n'));          // 남는 항목은 마지막 행에
+      });
+      starts.forEach((s,i)=>{
+        rows.push({ veh:s.veh, drv:'', cells: rest.map((v,c)=> split[c][i] || '') });
+      });
+      return;
+    }
+
+    // ② 차량 칸이 빈 행은 윗 행의 이어짐
+    if(!c0){
+      if(!rest.some(v=>v) || !rows.length) return;
+      const prev = rows[rows.length-1];
+      rest.forEach((v,i)=>{ if(v) prev.cells[i] = (prev.cells[i]?prev.cells[i]+'\n':'') + v; });
+      return;
+    }
+
+    // ③ 일반 행
+    const s = vehStart(c0);
+    rows.push({ veh: s ? s.veh : normVeh(c0).replace(/\n/g,' '), drv:'', cells: rest });
+  });
+  if(!rows.length) return null;
+
+  const cols = Math.max(1, Math.max(...rows.map(r=>r.cells.length)));
+  return { rows, cols, company, date, needsFix: merged,
+           headLabels: head ? head.slice(1).map(h=>h.replace(/\s+/g,'')) : null };
+}
+
+async function runOCR(){
+  if(!state.img){ toast('먼저 사진을 첨부하세요'); return; }
+  const btn=$('#btnOcr'); btn.disabled=true;
+  let worker=null;
+  try{
+    if(!window.Tesseract){ log('인식 엔진 다운로드 중…'); prog(.03); await loadScript(TESS_URL); }
+    log('한글 학습데이터 준비 중… <span style="color:#6b7785">(최초 1회만 오래 걸립니다)</span>'); prog(.08);
+    worker = await Tesseract.createWorker(['kor','eng'], 1, {
+      logger: m => { if(m.status && m.progress!=null && m.status.indexOf('load')>=0) prog(.08 + m.progress*.12); }
+    });
+
+    const cv = toCanvas(await loadImg(state.img));
+    const grid = detectGridAuto(cv);
+    ocrDiag = grid ? `표 격자 ${grid.cols}열 × ${grid.rows}행 인식` : '격자선을 찾지 못함';
+    let p;
+    // 데이터 행이 넉넉히 잡혔을 때만 셀 단위 인식, 아니면 좌표 기준
+    if(grid && grid.rows >= 4){
+      log(`${ocrDiag} — 셀 단위로 읽는 중…`);
+      p = await ocrByGrid(worker, cv, grid);
+      // 가로선을 놓쳐 여러 대가 한 행에 뭉쳤으면 좌표 기준으로 다시 읽는다
+      if(p && p.needsFix){
+        log(`${ocrDiag} · 행 구분이 불확실해 좌표 기준으로 다시 읽는 중…`); prog(.2);
+        const p2 = await ocrWhole(worker, cv, grid.V);
+        if(p2 && p2.rows.length >= p.rows.length) p = p2;
+      }
+    }else{
+      log(`${ocrDiag} — 차량 위치를 기준으로 읽는 중…`);
+      p = await ocrWhole(worker, cv, grid ? grid.V : null);
+    }
+    prog(null);
+    if(!p || !p.rows.length){
+      log(`<b>${ocrDiag}</b> · 표 구조를 읽지 못했습니다. 「인식 결과 보기」로 다듬어 넣어보세요.` + rawBtn());
+      toast('인식 실패');
+      return;
+    }
+    if(p.company && !state.company){ state.company = p.company; $('#company').value = p.company; }
+    if(p.date){ state.date = p.date; $('#date').value = p.date; }
+    applyParsed(p);
+    log(`<b>${ocrDiag} → 차량 ${p.rows.length}대</b> · 아래 표에서 오타를 확인·수정하세요.` + rawBtn());
+  }catch(e){
+    prog(null);
+    log('오류: ' + e.message + ' — 「표 붙여넣기」로 진행할 수 있습니다.' + (ocrRaw?rawBtn():''));
+    toast('OCR 실패');
+  }finally{
+    if(worker){ try{ await worker.terminate(); }catch(_){ } }
+    btn.disabled=false;
+    const rb=$('#btnRaw'); if(rb) rb.onclick=()=>{ $('#pasteArea').value=ocrRaw; $('#dlgPaste').showModal(); };
+  }
+}
+
+function rawBtn(){ return ocrRaw ? ' <button class="btn sm" id="btnRaw" style="margin-top:6px">인식 결과 보기</button>' : ''; }
+
+async function ocrByGrid(worker, cv, grid){
+  const { V, Hr } = grid;
+  await worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+
+  const nC = V.length-1, nR = Hr.length-1;
+  const pad = 3;
+  // 1) 비어있지 않은 셀 목록
+  const jobs = [];
+  const cells = Array.from({length:nR},()=>Array.from({length:nC},()=>''));
+  for(let r=0;r<nR;r++){
+    for(let c=0;c<nC;c++){
+      const x0=V[c]+pad, y0=Hr[r]+pad, x1=V[c+1]-pad, y1=Hr[r+1]-pad;
+      if(x1-x0 < 8 || y1-y0 < 8) continue;
+      if(inkCount(cv,x0,y0,x1,y1) < 25) continue;      // 빈 칸은 건너뜀
+      jobs.push({r,c,x0,y0,x1,y1});
+    }
+  }
+  if(!jobs.length) return null;
+
+  // 2) 셀별 인식
+  const scale = cv.width >= 2400 ? 1 : (cv.width >= 1200 ? 2 : 3);   // 글자 크기를 키워 인식률 확보
+  for(let i=0;i<jobs.length;i++){
+    const j = jobs[i];
+    const { data } = await worker.recognize(cropCanvas(cv, j.x0,j.y0,j.x1,j.y1, scale));
+    cells[j.r][j.c] = cleanCell(data.text);
+    prog(.2 + (i+1)/jobs.length*.8);
+    log(`셀 인식 중… ${i+1}/${jobs.length}`);
+  }
+  ocrRaw = cellsToTSV(cells);
+  return tableFromCells(cells);
+}
+
+async function ocrWhole(worker, cv, colLines){
+  await worker.setParameters({ tessedit_pageseg_mode: '3', preserve_interword_spaces: '1' });
+  const scale = cv.width < 1500 ? 2 : 1;
+  const src = scale>1 ? cropCanvas(cv,0,0,cv.width,cv.height,scale) : cv;
+  const { data } = await worker.recognize(src, {}, { text:true, blocks:true, tsv:true });
+  let words = extractWords(data);
+  ocrRaw = (data.text||'').trim();
+  if(words.length < 6) return null;
+  if(scale > 1) words.forEach(w=>{ w.x0/=scale; w.x1/=scale; w.y0/=scale; w.y1/=scale; });
+
+  const medH = median(words.map(w=>w.y1-w.y0)) || 20;
+
+  // ── 열 경계: 격자선이 있으면 그대로, 없으면 추정
+  let bounds = (colLines && colLines.length>=3) ? colLines.slice(0,-1).map(Number) : guessColBounds(words, medH);
+  if(!bounds) return null;
+  bounds = bounds.slice(); bounds.push(Infinity);
+  const nC = bounds.length-1;
+  const colOf = x => { let k=0; for(let i=1;i<bounds.length;i++) if(x >= bounds[i]) k=i; return k; };
+
+  // ── 행 경계: 1열(기사명 칸)의 글자 덩어리를 행의 기준선으로 삼는다
+  const l0 = wordsToLines(words.filter(w=>colOf(w.x0)===0), medH);
+  const groups=[];
+  l0.forEach(l=>{
+    const g = groups[groups.length-1];
+    // 차량 표기로 시작하는 줄은 언제나 새 행, 그 밖에 바짝 붙은 줄은 같은 칸의 줄바꿈
+    if(g && !vehStart(l.t) && l.y0 - g.y1 < medH*0.9){ g.y1=Math.max(g.y1,l.y1); g.t += ' '+l.t; }
+    else groups.push({ y0:l.y0, y1:l.y1, t:l.t });
+  });
+  const strong = groups.filter(g=>vehStart(g.t));
+  // 열 경계가 어긋나 1열에 배출현장 글자까지 들어온 경우엔 차량 표기가 확실한 것만 사용
+  let anchors = (strong.length >= 2 && groups.length > strong.length + 4) ? strong : groups;
+  ocrDiag = `${nC}열 · 차량 ${strong.length}대 기준으로 행 분리`;
+
+  let cuts;
+  if(anchors.length >= 2){
+    cuts = [ anchors[0].y0 - medH*0.6 ];   // 첫 기준선 위쪽(회사·배차일자·머리행)을 따로 떼어낸다
+    for(let i=1;i<anchors.length;i++) cuts.push((anchors[i-1].y1 + anchors[i].y0)/2);
+  }else{
+    const ls = wordsToLines(words, medH);
+    cuts = [];
+    for(let i=1;i<ls.length;i++) if(ls[i].y0 - ls[i-1].y1 > medH*1.1) cuts.push((ls[i].y0 + ls[i-1].y1)/2);
+    if(!cuts.length) return null;
+  }
+
+  const bandOf = y => { let k=0; for(let i=0;i<cuts.length;i++) if(y >= cuts[i]) k=i+1; return k; };
+  const nR = cuts.length+1;
+  const buckets = Array.from({length:nR},()=>Array.from({length:nC},()=>[]));
+  words.forEach(w=>buckets[bandOf((w.y0+w.y1)/2)][colOf(w.x0)].push(w));
+
+  const cells = buckets.map(row => row.map(ws => ws.length ? cleanCell(wordsToLines(ws, medH).map(l=>l.t).join('\n')) : ''));
+  ocrRaw = cellsToTSV(cells);
+  return tableFromCells(cells);
+}
+
+function parseCell(text){
+  const raw=(text||'').trim();
+  if(!raw) return null;
+  const lines=raw.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const main=lines[0];
+  const extra=lines.slice(1).map(s=>s.replace(/^[\/／]\s*/,'')).join(' ').trim();
+  const seg=main.split(/[\/／]/).map(s=>s.trim()).filter(Boolean);
+  // 현장 = 첫 조각에서 괄호 설명 제거
+  let site=(seg[0]||'').replace(/[（(\[][^)）\]]*[)）\]]/g,'').trim() || (seg[0]||'');
+  const loads=[]; let m; LOAD_RE.lastIndex=0;
+  while((m=LOAD_RE.exec(main))) loads.push(m[1]+m[2]);
+  const hasLoad=/상\s*차/.test(main);
+  let load='';
+  if(loads.length) load='🚛'.repeat(Math.min(loads.length,4))+' '+loads.join(' ')+(hasLoad?' 상차':'');
+  else if(hasLoad) load='상차';
+  if(extra) load = load ? load+' · '+extra : extra;
+  return { site, load };
+}
+
+function genFromGrid(){
+  const made=[];
+  state.rows.forEach(r=>{
+    const no=vehNo(r.veh);
+    let any=false;
+    state.slots.forEach((slot,i)=>{
+      const p=parseCell(r.cells[i]);
+      if(!p) return;
+      any=true;
+      made.push({ drv:r.drv||'', slot:slot||`현장${i+1}`, site:p.site, veh:no, load:p.load, note:'', auto:true });
+    });
+    // 배출현장을 아직 안 넣었으면 차량마다 빈 줄 하나씩
+    if(!any && (no || (r.drv||'').trim()))
+      made.push({ drv:r.drv||'', slot:state.slots[0]||'오전', site:'', veh:no, load:'', note:'', auto:true });
+  });
+  const manual=state.entries.filter(e=>!e.auto);
+  state.entries=made.concat(manual);
+  renderSched(); save();
+  toast(`일정 ${made.length}건 생성${manual.length?` · 직접 넣은 ${manual.length}건 유지`:''}`);
+}
+
+function callName(n,short){
+  n=(n||'').trim().replace(/\s*기사\s*$/,'');
+  if(!n) return '미배치';
+  if(short && n.length>=3) n=n.slice(-2);
+  return n+'기사';
+}
+
+function schedTitle(){
+  const d=state.date? new Date(state.date+'T00:00:00') : null;
+  return (d && !isNaN(d)) ? `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]}) 일정표` : '일정표';
+}
+
+function schedGroups(o){
+  const use=state.entries.filter(e=>
+    ((e.site||'').trim() || (e.load||'').trim() || (e.note||'').trim())
+    && (!o.skip || (e.drv||'').trim()));
+  const g=new Map();
+  use.forEach(e=>{
+    const k=(e.drv||'').trim()||'미배치';
+    if(!g.has(k)) g.set(k,[]);
+    g.get(k).push(e);
+  });
+  const si=x=>{ const i=state.slots.indexOf((x||'').trim()); return i<0?99:i; };
+  return [...g.keys()]
+    .sort((a,b)=>(a==='미배치')-(b==='미배치'))
+    .map(name=>({ name, label: name==='미배치'?'미배치':callName(name,o.short),
+                  list: g.get(name).slice().sort((a,b)=>si(a.slot)-si(b.slot)) }));
+}
+
+function entryHead(e,o){
+  const p=[(e.slot||'').trim(), (e.site||'').trim()];
+  if(o.veh && (e.veh||'').trim()) p.push(e.veh.trim());
+  const slot=p.shift();
+  const rest=p.filter(Boolean).join(' ');
+  return slot ? (rest ? slot+'  '+rest : slot) : rest;
+}
+
+function noteLines(e){
+  return (e.note||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+}
+
+function buildText(){
+  const o=opts();
+  const title=schedTitle();
+  const groups=schedGroups(o);
+
+  /* ── 깔끔형 : 현장은 줄 맨 앞, 상차·메모는 한 칸 들여쓴 다음 줄 ── */
+  if(o.fmt==='clean'){
+    let s = `📢 ${title}\n${BAR}\n`;
+    if(!groups.length) return s+'\n(일정이 없습니다)';
+    groups.forEach(g=>{
+      s += '\n■ ' + g.label + '\n';
+      g.list.forEach(e=>{
+        const head=entryHead(e,o);
+        if(head) s += head + '\n';
+        const ld=(e.load||'').trim();
+        if(ld) s += '   ' + ld + '\n';
+        const nl=noteLines(e);
+        if(nl.length){
+          s += '   📋 ' + nl[0].trim() + '\n';
+          for(let i=1;i<nl.length;i++) s += '      ' + nl[i].trim() + '\n';
+        }
+      });
+    });
+    const notice=(state.notice||'').trim();
+    if(notice) s += '\n' + BAR + '\n' + (/^[⚠❗🚨]/.test(notice)?notice:'⚠️ '+notice) + '\n';
+    return s.replace(/\n{3,}/g,'\n\n').trimEnd();
+  }
+
+  /* ── 기존 ## 형식 : 한 줄에 몰아쓰기 ── */
+  const bar='═'.repeat(20);
+  let s = `╔${bar}╗\n📢 ${title}\n╚${bar}╝\n`;
+  if(!groups.length) return s+'\n(일정이 없습니다)';
+  groups.forEach(g=>{
+    s += '\n##' + g.label + '\n';
+    g.list.forEach(e=>{
+      let line=entryHead(e,o);
+      const ld=(e.load||'').trim();
+      if(ld) line += (line?'  ':'') + ld;
+      if(line) s += line + '\n';
+      const nl=noteLines(e);
+      if(nl.length) s += (nl.length>1 ? '📋\n'+nl.join('\n') : '📋 '+nl[0]) + '\n';
+    });
+  });
+  const notice=(state.notice||'').trim();
+  if(notice) s += '\n' + (/^[⚠❗🚨]/.test(notice)?notice:'⚠️⚠️ '+notice) + '\n';
+  return s.replace(/\n{3,}/g,'\n\n').trimEnd();
+}
+
+function setImage(dataURL){
+  state.img = dataURL;
+  $('#pimg').src = dataURL;
+  $('#bigimg').src = dataURL;
+  $('#preview').style.display = 'block';
+  $('#noimgHint').style.display = 'none';
+  log('「자동 인식(OCR)」을 누르면 사진의 표를 읽어옵니다.');
+  save();
+}
+
+function clearImage(){
+  state.img = null;
+  $('#preview').style.display='none';
+  $('#noimgHint').style.display='';
+  log(''); prog(null); save();
+}
+
+function readFile(f){
+  if(!f || !/^image\//.test(f.type)) return;
+  const r = new FileReader();
+  r.onload = e => setImage(e.target.result);
+  r.readAsDataURL(f);
+}
+
+
+/* ── 출력 옵션 ── */
+function opts(){
+  return {
+    fmt:(document.querySelector('input[name=fmt]:checked')||{value:'clean'}).value,
+    short:$('#optShort').checked, veh:$('#optVeh').checked, skip:$('#optSkip').checked
+  };
+}
+
+/* ── 화면: 기사 명단 ── */
+function syncDatalist(){
+  let dl=$('#rosterList');
+  if(!dl){ dl=document.createElement('datalist'); dl.id='rosterList'; document.body.appendChild(dl); }
+  dl.innerHTML=roster.filter(r=>r.name).map(r=>`<option value="${esc(r.name)}"></option>`).join('');
+  let ds=$('#slotPresets');
+  if(!ds){ ds=document.createElement('datalist'); ds.id='slotPresets'; document.body.appendChild(ds); }
+  ds.innerHTML=SLOT_PRESETS.map(p=>`<option value="${p}"></option>`).join('');
+}
+function renderRoster(){
+  const box=$('#roster'); box.innerHTML='';
+  if(!roster.length) box.innerHTML='<div class="empty">등록된 기사가 없습니다.<br><b>+ 추가</b>를 눌러 차량번호와 이름을 넣어주세요.</div>';
+  roster.forEach((r,i)=>{
+    const el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<div class="row" style="align-items:center">
+        <input class="inp" style="width:96px" inputmode="numeric" placeholder="1936" value="${esc(r.no)}">
+        <input class="inp" style="flex:1" placeholder="이도훈" value="${esc(r.name)}">
+        <button class="del">✕</button></div>`;
+    const [no,nm]=el.querySelectorAll('input');
+    no.oninput=()=>{ r.no=no.value.trim(); save(); };
+    nm.oninput=()=>{ r.name=nm.value.trim(); save(); syncDatalist(); };
+    nm.onblur =()=>{ if(autoAssign(false)) toast('담당기사를 자동 배치했습니다'); };
+    el.querySelector('.del').onclick=()=>{ roster.splice(i,1); renderRoster(); save(); };
+    box.appendChild(el);
+  });
+  syncDatalist();
+}
+function renderSlots(){
+  const b=$('#slotbox'); b.innerHTML='';
+  state.slots.forEach((s,i)=>{
+    const el=document.createElement('div');
+    el.className='row'; el.style.cssText='align-items:center;margin-bottom:8px';
+    el.innerHTML=`<div style="width:92px;font-size:13px;color:var(--muted);font-weight:600">배출현장${i+1}</div>
+                  <input class="inp" style="flex:1" list="slotPresets" value="${esc(s)}" placeholder="시간대">`;
+    const inp=el.querySelector('input');
+    inp.oninput=()=>{ state.slots[i]=inp.value; save(); renderVeh(); renderOut(); };
+    b.appendChild(el);
+  });
+}
+
+/* ── 화면: 차량 · 담당기사 ── */
+function renderVeh(){
+  const box=$('#vehList'); box.innerHTML='';
+  if(!state.rows.length){
+    box.innerHTML='<div class="empty">사진을 읽거나 <b>+ 차량</b>으로 시작하세요.</div>';
+  }
+  state.rows.forEach((r,i)=>{
+    const el=document.createElement('div');
+    el.className='item'+((r.drv||'').trim()?'':' none');
+    const kind=vehKind(r.veh), no=vehNo(r.veh)||r.veh;
+    el.innerHTML=`<div class="ihead">
+        ${kind?`<span class="vkind">${esc(kind)}</span>`:''}
+        <span class="vno">${esc(no)}</span>
+        <button class="del">✕</button></div>
+      <input class="inp drv" list="rosterList" value="${esc(r.drv)}" placeholder="담당기사 미배치">
+      <div class="sub"></div>`;
+    const sub=el.querySelector('.sub');
+    sub.textContent=state.slots.map((s,c)=>{
+      const v=(r.cells[c]||'').trim();
+      return v ? `${s} · ${v.split('\n')[0]}` : '';
+    }).filter(Boolean).join('\n') || '배출현장 내용 없음';
+    const drv=el.querySelector('.drv');
+    drv.oninput=()=>{ r.drv=drv.value; save(); renderOut(); el.classList.toggle('none',!drv.value.trim()); };
+    el.querySelector('.del').onclick=()=>{ state.rows.splice(i,1); renderVeh(); save(); };
+    el.querySelector('.vno').onclick=()=>{
+      const v=prompt('차량 표기 (예: 집게(1936))', r.veh);
+      if(v!=null){ r.veh=v; autoAssign(false); renderVeh(); save(); }
+    };
+    box.appendChild(el);
+  });
+  renderSummary();
+}
+/* 웹 버전 코드가 renderGrid 를 부르므로 별칭을 둔다 */
+function renderGrid(){ renderVeh(); renderOut(); }
+
+/* ── 화면: 일정표 ── */
+let editIdx=-1;
+function renderSched(){
+  const box=$('#schedList'); box.innerHTML='';
+  if(!state.entries.length){
+    box.innerHTML='<div class="card"><div class="empty"><b>배차표에서 만들기</b>를 누르면<br>'
+      +'배차표 내용이 기사별 일정으로 옮겨집니다.<br>사진에 없는 차량은 <b>+ 일정</b>으로 넣으세요.</div></div>';
+    renderSummary(); renderOut(); return;
+  }
+  let last=null;
+  state.entries.forEach((e,i)=>{
+    const d=(e.drv||'').trim()||'미배치';
+    if(d!==last){
+      const h=document.createElement('div'); h.className='grp';
+      h.textContent = d==='미배치' ? '미배치' : callName(d, $('#optShort').checked);
+      box.appendChild(h); last=d;
+    }
+    const el=document.createElement('div');
+    el.className='item'+((e.drv||'').trim()?'':' none');
+    const head=[esc((e.slot||'').trim()), esc((e.site||'').trim()||'현장 미입력')].filter(Boolean).join(' · ');
+    el.innerHTML=`<div class="ihead">
+        <span class="vno" style="font-size:14px">${head}</span>
+        ${(e.veh||'').trim()?`<span class="vkind">${esc(e.veh)}</span>`:''}
+        <button class="mv" data-a="up">↑</button><button class="mv" data-a="dn">↓</button>
+        <button class="del">✕</button></div>
+      ${(e.load||'').trim()?`<div class="sub">${esc(e.load)}</div>`:''}
+      ${(e.note||'').trim()?`<div class="sub">📋 ${esc(e.note)}</div>`:''}`;
+    el.onclick=ev=>{ if(ev.target.closest('button')) return; openEntry(i); };
+    el.querySelector('.del').onclick=()=>{ state.entries.splice(i,1); renderSched(); save(); };
+    el.querySelectorAll('.mv').forEach(b=>b.onclick=()=>{
+      const j = b.dataset.a==='up' ? i-1 : i+1;
+      if(j<0||j>=state.entries.length) return;
+      const t=state.entries[i]; state.entries[i]=state.entries[j]; state.entries[j]=t;
+      renderSched(); save();
+    });
+    box.appendChild(el);
+  });
+  renderSummary(); renderOut();
+}
+function openEntry(i){
+  editIdx=i; const e=state.entries[i];
+  $('#eDrv').value=e.drv; $('#eSlot').value=e.slot; $('#eVeh').value=e.veh;
+  $('#eSite').value=e.site; $('#eLoad').value=e.load; $('#eNote').value=e.note;
+  $('#dlgEntry').showModal();
+}
+$('#eSave').onclick=()=>{
+  if(editIdx<0) return;
+  const e=state.entries[editIdx];
+  e.drv=$('#eDrv').value.trim(); e.slot=$('#eSlot').value.trim(); e.veh=$('#eVeh').value.trim();
+  e.site=$('#eSite').value.trim(); e.load=$('#eLoad').value.trim(); e.note=$('#eNote').value;
+  e.auto=false;
+  $('#dlgEntry').close(); renderSched(); save();
+};
+
+function renderSummary(){
+  const rows=state.rows.filter(r=>(r.veh||'').trim());
+  const no=rows.filter(r=>!(r.drv||'').trim()).length;
+  $('#sumGrid').textContent = rows.length ? `차량 ${rows.length}대${no?` · 미배치 ${no}`:''}` : '';
+  const es=state.entries.filter(e=>(e.site||'').trim()||(e.load||'').trim());
+  const nd=new Set(es.filter(e=>(e.drv||'').trim()).map(e=>e.drv.trim())).size;
+  $('#sumSched').textContent = es.length ? `기사 ${nd}명 · 일정 ${es.length}건` : '';
+  const d=state.date? new Date(state.date+'T00:00:00') : null;
+  $('#hSub').textContent = (state.company?state.company+' · ':'')
+    + (d&&!isNaN(d) ? `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]})` : '날짜 미정');
+}
+function renderOut(){ $('#out').textContent=buildText(); renderSummary(); }
+
+/* ── 공유 ── */
+async function copyOut(){
+  const t=buildText();
+  try{ await navigator.clipboard.writeText(t); toast('복사했습니다 · 단톡방에 붙여넣으세요'); return; }catch(e){}
+  const ta=document.createElement('textarea');
+  ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0,t.length);
+  try{ document.execCommand('copy'); toast('복사했습니다'); }
+  catch(_){ toast('복사가 막혀 있습니다 — 길게 눌러 직접 복사해주세요'); }
+  ta.remove();
+}
+async function shareOut(){
+  const t=buildText();
+  if(navigator.share){
+    try{ await navigator.share({ text:t }); return; }
+    catch(e){ if(e && e.name==='AbortError') return; }
+  }
+  copyOut();
+}
+/* 웹 버전 코드가 copy() 를 부르므로 맞춰 둔다 */
+function copy(text,msg){ navigator.clipboard.writeText(text).then(()=>toast(msg||'복사되었습니다'),()=>toast('복사 실패')); }
+
+/* ── 탭 ── */
+function go(p){
+  document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on', s.id==='p-'+p));
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
+  window.scrollTo(0,0);
+  if(p==='share') renderOut();
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
+
+/* ── 사진 ── */
+$('#drop').onclick=()=>$('#file').click();
+$('#btnPick').onclick=()=>$('#file').click();
+$('#btnCam').onclick=()=>$('#fileCam').click();
+$('#file').onchange=e=>readFile(e.target.files[0]);
+$('#fileCam').onchange=e=>readFile(e.target.files[0]);
+$('#pimg').onclick=()=>$('#dlgImg').showModal();
+$('#btnClearImg').onclick=clearImage;
+$('#btnOcr').onclick=async()=>{
+  await runOCR();
+  if(state.rows.length) toast('아래에서 담당기사를 배치하세요');
+};
+
+/* ── 표 붙여넣기 ── */
+$('#btnPaste').onclick=()=>{ $('#pasteArea').value=''; $('#dlgPaste').showModal(); };
+$('#btnPasteApply').onclick=()=>{
+  const p=parseText($('#pasteArea').value);
+  if(!p){ toast('읽을 수 있는 내용이 없습니다'); return; }
+  applyParsed(p); $('#dlgPaste').close();
+};
+
+/* ── 목록 조작 ── */
+$('#btnAddRow').onclick=()=>{ state.rows.push(blankRow()); renderVeh(); save(); };
+$('#btnAddDriver').onclick=()=>{ roster.push({no:'',name:''}); renderRoster(); save(); };
+$('#slotAdd').onclick=()=>{
+  state.slots.push(SLOT_PRESETS[state.slots.length]||`현장${state.slots.length+1}`);
+  state.rows.forEach(r=>r.cells.push('')); renderSlots(); renderVeh(); save();
+};
+$('#slotDel').onclick=()=>{
+  if(state.slots.length<=1){ toast('최소 1개는 필요합니다'); return; }
+  state.slots.pop(); state.rows.forEach(r=>r.cells.pop()); renderSlots(); renderVeh(); save();
+};
+$('#btnGen').onclick=()=>{
+  if(!state.rows.length){ toast('먼저 배차표를 채워주세요'); return; }
+  const manual=state.entries.filter(e=>!e.auto).length;
+  if(state.entries.length && !confirm(`배차표 내용으로 일정을 다시 만듭니다.${manual?` 직접 넣은 ${manual}건은 그대로 둡니다.`:''}`)) return;
+  genFromGrid(); go('sched');
+};
+$('#btnAddEntry').onclick=()=>{
+  state.entries.push({ drv:'', slot:state.slots[0]||'오전', site:'', veh:'', load:'', note:'', auto:false });
+  renderSched(); save(); openEntry(state.entries.length-1);
+};
+$('#notice').oninput=()=>{ state.notice=$('#notice').value; save(); renderOut(); };
+
+/* ── 옵션 칩 ── */
+$('#fmtChips').onclick=e=>{
+  const b=e.target.closest('.chip'); if(!b) return;
+  document.querySelectorAll('#fmtChips .chip').forEach(c=>c.classList.toggle('on',c===b));
+  document.querySelector(`input[name=fmt][value="${b.dataset.fmt}"]`).checked=true;
+  renderOut();
+};
+document.querySelectorAll('.chip[data-opt]').forEach(c=>c.onclick=()=>{
+  const box=$('#'+c.dataset.opt);
+  box.checked=!box.checked; c.classList.toggle('on',box.checked);
+  renderOut(); renderSched();
+});
+$('#btnCopy').onclick=copyOut;
+$('#btnShare').onclick=shareOut;
+
+/* ── 설정 ── */
+$('#btnSetup').onclick=()=>$('#dlgSetup').showModal();
+$('#company').oninput=()=>{ state.company=$('#company').value; save(); renderOut(); };
+$('#date').onchange =()=>{ state.date=$('#date').value; save(); renderOut(); };
+$('#btnReset').onclick=()=>{
+  if(!confirm('사진과 배차 내용을 모두 지웁니다. (기사 명단은 유지)')) return;
+  state={ company:state.company, date:todayISO(), slots:['오전','오후','추가'], rows:[], entries:[], notice:'', img:null };
+  $('#dlgSetup').close(); clearImage(); init(); toast('초기화했습니다');
+};
+$('#btnSample').onclick=()=>{
+  state.company='태양환경산업'; state.date='2026-08-26'; state.slots=['오전','오후','추가'];
+  [{no:'1936',name:'이도훈'},{no:'3395',name:'임동민'},{no:'4242',name:'이원진'},{no:'8182',name:'김범석'}]
+    .forEach(s=>{ if(!roster.some(r=>r.no===s.no)) roster.push(s); });
+  state.rows=[
+    {veh:'집게(1936)',drv:'',cells:['서울교통공사(26년1~4호선궤도)/수지(건설)(일반)/동우 암롤(2222)/태양 암롤(8182)에 상차',
+      '파주시청/생폐(일반)/동우 암롤(2222)/위캔두 암롤(0976)에 상차','남양주시청/생폐(일반)']},
+    {veh:'집게(3395)',drv:'',cells:['남양주시청/생폐(일반)','국도화학(1공장)/용제고상(지정)/뉴대성 암롤(6271)에 상차','']},
+    {veh:'집게(4242)',drv:'',cells:['파주시청/생폐(일반)','파주시청/생폐(일반)/금호 암롤(2343)에 상차','']},
+    {veh:'암롤(8182)',drv:'',cells:['서울교통공사(26년1~4호선궤도)/수지(건설)(일반)/태양 집게(1936)가 상차','남양주시청/생폐(일반)\n/직상차','']},
+    {veh:'상차집게(2067)',drv:'',cells:['시화유통상가사업협(101)/수지(일반)/코어엔텍 암롤(7031)에 상차\n/5시반','','']}
+  ];
+  state.entries=[];
+  autoAssign(true);
+  $('#dlgSetup').close(); init(); toast('샘플을 불러왔습니다');
+};
+
+/* ── 명단 백업 ── */
+$('#btnExp').onclick=()=>{
+  const t=roster.filter(r=>r.no||r.name).map(r=>`${r.no} ${r.name}`).join('\n');
+  if(!t){ toast('내보낼 명단이 없습니다'); return; }
+  $('#pasteTitle').textContent='기사 명단 내보내기';
+  $('#pasteHint').textContent='아래 글자를 전체 선택해 복사한 뒤, 다른 기기의 「가져오기」에 붙여넣으세요.';
+  $('#pasteArea').value=t;
+  $('#btnPasteApply').textContent='닫기';
+  $('#btnPasteApply').onclick=()=>{ $('#dlgPaste').close(); resetPasteDlg(); };
+  $('#dlgPaste').showModal();
+};
+$('#btnImp').onclick=()=>{
+  $('#pasteTitle').textContent='기사 명단 가져오기';
+  $('#pasteHint').textContent='한 줄에 「차량번호 이름」 형태로 넣으세요. 예) 1936 이도훈';
+  $('#pasteArea').value='';
+  $('#btnPasteApply').textContent='명단에 넣기';
+  $('#btnPasteApply').onclick=()=>{
+    let n=0;
+    $('#pasteArea').value.split('\n').forEach(l=>{
+      const m=l.trim().match(/^(\d{3,4})\s+(.+)$/);
+      if(!m) return;
+      const ex=roster.find(r=>r.no===m[1]);
+      if(ex) ex.name=m[2].trim(); else roster.push({no:m[1],name:m[2].trim()});
+      n++;
+    });
+    if(!n){ toast('읽을 수 있는 줄이 없습니다'); return; }
+    renderRoster(); autoAssign(false); save();
+    $('#dlgPaste').close(); resetPasteDlg(); toast(`기사 ${n}명 반영했습니다`);
+  };
+  $('#dlgPaste').showModal();
+};
+function resetPasteDlg(){
+  $('#pasteTitle').textContent='차량번호 직접 입력';
+  $('#pasteHint').textContent='엑셀 표를 붙여넣거나, 한 줄에 차량 하나씩 집게(1936) 형태로 넣으세요.';
+  $('#btnPasteApply').textContent='불러오기';
+  $('#btnPasteApply').onclick=()=>{
+    const p=parseText($('#pasteArea').value);
+    if(!p){ toast('읽을 수 있는 내용이 없습니다'); return; }
+    applyParsed(p); $('#dlgPaste').close();
+  };
+}
+
+/* ── 시작 ── */
+function init(){
+  if(!state.date) state.date=todayISO();
+  $('#company').value=state.company;
+  $('#date').value=state.date;
+  $('#notice').value=state.notice||'';
+  if(state.img) setImage(state.img); else clearImage();
+  renderSlots(); renderVeh(); renderSched(); renderOut();
+}
+load();
+renderRoster();
+init();
+bootOK();   // 여기까지 왔으면 모두 정상 — 초록 띠로 알린다
+</script>
+<script>
+/* PWA: 서비스워커 등록 + 새 버전 자동 반영 */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('sw.js').catch(function(){});
+  });
+  var __reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',function(){
+    if(__reloaded) return; __reloaded=true; location.reload();
+  });
+}
+</script>
+</body>
+</html>
