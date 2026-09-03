@@ -98,8 +98,33 @@
   .kkname{font-size:11.5px;color:rgba(255,255,255,.9);margin:0 0 6px 4px;font-weight:700}
   .bubble{background:#fff;border-radius:4px 14px 14px 14px;padding:12px 13px;
     box-shadow:0 1px 2px rgba(0,0,0,.13)}
-  .bubble pre{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.72;
+  .bubble pre,
+  .bubble textarea{margin:0;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.72;
     font-family:inherit;color:#17202a}
+  /* 직접 수정 */
+  .kkhead{display:flex;align-items:center;gap:6px;margin:0 0 6px 4px}
+  .kkhead .kkname{margin:0;flex:1}
+  .kkbtn{border:none;background:rgba(255,255,255,.22);color:#fff;font-size:11.5px;font-weight:700;
+    border-radius:20px;padding:4px 11px;cursor:pointer;white-space:nowrap;font-family:inherit}
+  .kkbtn:active{background:rgba(255,255,255,.36)}
+  .kkbtn.go{background:#fff;color:#17202a}
+  .hide{display:none !important}
+  .bubble textarea{display:block;width:100%;box-sizing:border-box;border:none;outline:none;resize:none;
+    padding:0;background:transparent;overflow:hidden;min-height:60px}
+  .kk.editing .bubble{box-shadow:0 0 0 2px #ffe14d,0 1px 2px rgba(0,0,0,.13)}
+  .kkflag{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+    margin:8px 2px 0;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.95)}
+  /* 직접수정 버튼 줄 · 이모지 바 */
+  .editbar{display:flex;gap:7px;margin-bottom:9px}
+  .editbar .btn{flex:1;font-weight:700}
+  .emojibar{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:9px}
+  .emojibar .egrp{font-size:11px;font-weight:700;color:var(--muted);margin:0 2px 0 4px}
+  .emojibar .egrp:first-child{margin-left:0}
+  .emojibar button{border:1px solid var(--line);background:#fff;border-radius:9px;
+    font-size:17px;line-height:1;padding:5px 7px;cursor:pointer}
+  .emojibar button:active{background:var(--accent-soft);border-color:var(--accent)}
+
+
   .sticky{position:sticky;bottom:calc(var(--tab) + 8px);z-index:30;margin-top:12px}
 
   .toast{position:fixed;left:50%;bottom:calc(var(--tab) + 20px);transform:translateX(-50%) translateY(10px);
@@ -226,8 +251,22 @@
         <button class="chip on" data-opt="optSkip">미배치 숨김</button>
       </div>
     </div>
-    <div class="kk"><div class="kkname">우리회사 단톡방</div>
-      <div class="bubble"><pre id="out"></pre></div></div>
+    <div class="editbar">
+      <button class="btn" id="btnEdit">✏️ 직접 수정</button>
+      <button class="btn primary hide" id="btnEditSave">✓ 저장</button>
+      <button class="btn hide" id="btnEditCancel">취소</button>
+    </div>
+    <div class="emojibar" id="emojiBar"></div>
+    <div class="kk" id="kkBox">
+      <div class="kkhead">
+        <div class="kkname">우리회사 단톡방</div>
+      </div>
+      <div class="bubble"><pre id="out"></pre><textarea id="outEdit" class="hide" spellcheck="false"></textarea></div>
+      <div class="kkflag hide" id="kkFlag">
+        <span id="kkFlagMsg" style="flex:1"></span>
+        <button class="kkbtn" id="btnEditReset">자동으로 되돌리기</button>
+      </div>
+    </div>
     <div class="sticky">
       <button class="btn primary" id="btnShare">카톡으로 보내기</button>
       <button class="btn" style="margin-top:8px" id="btnCopy">텍스트 복사</button>
@@ -243,6 +282,18 @@
 </nav>
 
 <div class="toast" id="toast"></div>
+<dialog id="dlgFix">
+  <div class="dh"><span style="flex:1">오독 교정</span><button class="btn sm" onclick="dlgFix.close()">닫기</button></div>
+  <div class="db" style="width:min(94vw,520px)">
+    <div style="font-size:12.5px;color:var(--muted);line-height:1.65;margin-bottom:11px">
+      사진에서 글자를 잘못 읽을 때 자동으로 바꿔줍니다. 영어·한글이 섞인 이름에서 자주 생깁니다.<br>
+      <b>사진 불러올 때 자동으로 적용</b>되고, 이미 불러온 표에는 아래 버튼으로 적용하세요.
+    </div>
+    <div id="fixList"></div>
+    <button class="btn sm" style="margin-top:4px;width:100%" id="btnFixAdd">+ 교정 추가</button>
+    <button class="btn primary" style="margin-top:9px;width:100%" id="btnFixNow">지금 배차표·일정표에 적용</button>
+  </div>
+</dialog>
 <!-- 숨은 옵션(공유 화면 칩과 연동) -->
 <div style="display:none">
   <input type="radio" name="fmt" value="clean" checked><input type="radio" name="fmt" value="hash">
@@ -262,6 +313,9 @@
       <button class="btn sm" style="flex:1" id="btnSample">샘플</button>
       <button class="btn sm" style="flex:1" id="btnReset">초기화</button>
     </div>
+    <div class="row" style="margin-top:8px">
+      <button class="btn sm" style="flex:1" onclick="dlgSetup.close();openFixes()">오독 교정</button>
+    </div>
   </div>
 </dialog>
 
@@ -279,13 +333,13 @@
 <dialog id="dlgEntry">
   <div class="dh"><span style="flex:1">일정 수정</span><button class="btn sm" onclick="dlgEntry.close()">닫기</button></div>
   <div class="db">
-    <label class="fl">담당기사</label><input id="eDrv" class="inp" list="rosterList" placeholder="미배치">
+    <label class="fl">담당기사</label><input id="eDrv" class="inp" list="rosterList">
     <div class="row" style="margin-top:11px">
-      <div style="flex:1"><label class="fl">시간대</label><input id="eSlot" class="inp" list="slotPresets" placeholder="오전"></div>
-      <div style="width:110px"><label class="fl">차량</label><input id="eVeh" class="inp" placeholder="2067"></div>
+      <div style="flex:1"><label class="fl">시간대</label><input id="eSlot" class="inp" list="slotPresets"></div>
+      <div style="width:110px"><label class="fl">차량</label><input id="eVeh" class="inp"></div>
     </div>
-    <label class="fl" style="margin-top:11px">현장</label><input id="eSite" class="inp" placeholder="고양쿠팡">
-    <label class="fl" style="margin-top:11px">상차 · 비고</label><input id="eLoad" class="inp" placeholder="🚛 코어엔텍7031 상차">
+    <label class="fl" style="margin-top:11px">현장</label><input id="eSite" class="inp">
+    <label class="fl" style="margin-top:11px">상차 · 비고</label><input id="eLoad" class="inp">
     <label class="fl" style="margin-top:11px">📋 메모</label><textarea id="eNote" class="inp" style="min-height:80px"></textarea>
     <button class="btn primary" style="margin-top:13px" id="eSave">저장</button>
   </div>
@@ -323,10 +377,34 @@ window.addEventListener('unhandledrejection',e=>{
    핵심 로직(차량 인식·격자 검출·일정 변환)은 웹 버전과 동일합니다.
    ═══════════════════════════════════════════════════════════════ */
 const LS_STATE='dispatch.state.v1', LS_ROSTER='dispatch.roster.v1';
+const LS_FIXES = 'dispatch.fixes.v1';
+/* 사진에서 자주 잘못 읽는 글자 — 영어·한글이 섞인 이름에서 특히 자주 생긴다.
+   긴 규칙부터 적용하므로 'LH위례 A2-7B' 같은 통짜 교정이 'LH위례' 교정보다 먼저 걸린다. */
+const DEFAULT_FIXES = [
+  { from:'내위례2-78ㄴ',      to:'LH위례 A2-7B' },
+  { from:'내위례2-78Ｌ',      to:'LH위례 A2-7B' },
+  { from:'내위례2-78L',      to:'LH위례 A2-7B' },
+  { from:'내위례Arir. 2-7BL', to:'LH위례 A2-7B' },
+  { from:'내위례',            to:'LH위례' }
+];
+let fixes = DEFAULT_FIXES.map(f=>({from:f.from, to:f.to}));
+
+/* 교정표를 글자 수가 긴 것부터 차례로 치환한다 */
+function applyFixes(s){
+  s = (s==null ? '' : String(s));
+  if(!s) return s;
+  fixes.slice().sort((a,b)=>((b&&b.from||'').length - (a&&a.from||'').length))
+    .forEach(f=>{
+      const from=(f&&f.from||'').trim();
+      if(from) s = s.split(from).join(f.to||'');
+    });
+  return s;
+}
+
 const DOW=['일','월','화','수','목','금','토'];
 const SLOT_PRESETS=['오전','오후','야간','추가'];
 
-let state={ company:'', date:'', slots:['오전','오후','추가'], rows:[], entries:[], notice:'', img:null };
+let state={ company:'', date:'', slots:['오전','오후','추가'], rows:[], entries:[], notice:'', img:null, custom:null, customBase:null };
 let roster=[];
 
 function $(s){ return document.querySelector(s); }
@@ -357,6 +435,8 @@ function load(){
     if(!Array.isArray(state.entries)) state.entries=[];
     const r=JSON.parse(localStorage.getItem(LS_ROSTER)||'null');
     if(Array.isArray(r)) roster=r;
+    const fx = JSON.parse(localStorage.getItem(LS_FIXES)||'null');
+    if(Array.isArray(fx)) fixes = fx.filter(x=>x && typeof x==='object');
   }catch(e){}
 }
 
@@ -475,13 +555,47 @@ function parseByRules(lines){
   return { rows, cols, company, date, needsFix: rows.some(r=>r.cells.length !== cols) };
 }
 
+
+/* ── 오독 교정 ── */
+function renderFixes(){
+  const box=$('#fixList'); if(!box) return;
+  box.innerHTML='';
+  if(!fixes.length){
+    box.innerHTML='<div style="font-size:12.5px;color:var(--muted);padding:6px 2px">교정 규칙이 없습니다.</div>';
+    return;
+  }
+  fixes.forEach((f,i)=>{
+    const row=document.createElement('div');
+    row.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:7px';
+    row.innerHTML='<input class="inp" style="flex:1;min-width:0" data-k="from" placeholder="잘못 읽은 글자" value="'
+      +esc(f.from||'')+'"><span style="color:#8a94a0;font-size:13px">→</span>'
+      +'<input class="inp" style="flex:1;min-width:0" data-k="to" placeholder="바른 글자" value="'+esc(f.to||'')+'">'
+      +'<button style="border:none;background:none;color:#c4ccd3;font-size:18px;padding:2px 4px;cursor:pointer">✕</button>';
+    row.querySelectorAll('input').forEach(inp=>{
+      inp.oninput=()=>{ fixes[i][inp.dataset.k]=inp.value; saveFixes(); };
+    });
+    row.querySelector('button').onclick=()=>{ fixes.splice(i,1); saveFixes(); renderFixes(); };
+    box.appendChild(row);
+  });
+}
+function saveFixes(){ try{ localStorage.setItem(LS_FIXES, JSON.stringify(fixes)); }catch(e){} }
+function openFixes(){ renderFixes(); $('#dlgFix').showModal(); }
+function fixNow(){
+  let n=0;
+  const go=v=>{ const w=applyFixes(v); if(w!==v) n++; return w; };
+  state.rows.forEach(r=>{ r.veh=go(r.veh); r.cells=r.cells.map(c=>go(c)); });
+  state.entries.forEach(e=>{ e.site=go(e.site); e.load=go(e.load); e.note=go(e.note); });
+  save(); renderGrid(); renderSched();
+  toast(n ? n+'군데 고쳤습니다' : '고칠 곳이 없습니다');
+}
+
 function applyParsed(p){
   const want = Math.max(1, p.cols|0);
   while(state.slots.length < want) state.slots.push(DEFAULT_SLOTS[state.slots.length] || `현장${state.slots.length+1}`);
   if(state.slots.length > want) state.slots = state.slots.slice(0, want);
   state.rows = p.rows.map(r=>({
-    veh:r.veh, drv:'',
-    cells: Array.from({length:state.slots.length},(_,i)=>r.cells[i]||'')
+    veh:applyFixes(r.veh), drv:'',
+    cells: Array.from({length:state.slots.length},(_,i)=>applyFixes(r.cells[i]||''))
   }));
   const n = autoAssign(true);
   renderGrid(); save();
@@ -870,23 +984,45 @@ async function ocrWhole(worker, cv, colLines){
   return tableFromCells(cells);
 }
 
+/* ── 폐기물 종류 제거 ──
+   '서울교통공사(26년1~4호선궤도)/수지(건설)(일반)/동우 암롤(2222)에 상차'
+   → '서울교통공사(26년1~4호선궤도)/동우 암롤(2222)에 상차'
+   괄호가 일반·지정·건설·사업장·생활·의료로 끝나는 조각만 뺀다.
+   첫 조각(현장)과 차량번호가 든 조각은 절대 지우지 않는다. */
+/* 괄호 중 하나라도 폐기물 종류면 그 조각을 버린다.
+   OCR이 뒷부분을 뭉개도('(건설)(일보반)') 앞쪽 괄호로 잡힌다. */
+const WASTE_TAIL = /[（(\[]\s*(?:일반|지정|건설|사업장|생활|의료)\s*[)）\]]/;
+const VEH_SEG    = /[가-힣A-Za-z]{2,10}\s*(?:암롤|집게|카고|리프트)\s*[（(\[]\s*\d{3,4}\s*[)）\]]/;
+function dropWaste(s){
+  s=(s||'').trim();
+  if(!s || !/[\/／]/.test(s)) return s;
+  const seg=s.split(/[\/／]/).map(t=>t.trim()).filter(Boolean);
+  const keep=seg.filter((t,i)=> i===0 || VEH_SEG.test(t) || !WASTE_TAIL.test(t));
+  return keep.length ? keep.join('/') : s;
+}
+
+/* '오전' '오후'처럼 시간대 이름만 들어있으면 정보가 없다.
+   OCR이 표 머리글을 칸 안으로 읽어버리는 경우라 카톡 문구에서 뿑는다. */
+const SLOT_WORD = /^(?:오전|오후|추가|야간|주간|오전조|오후조|현장\d*)$/;
+function isSlotWord(t){
+  const v=(t||'').replace(/[\s.·:\-－]/g,'');
+  if(!v) return false;
+  if(SLOT_WORD.test(v)) return true;
+  return (state.slots||[]).some(x=>(x||'').replace(/\s/g,'')===v);
+}
+/* 카톡에 내보낼 값 — 폐기물 종류와 시간대 이름을 때어낸다 */
+function clean(s){ const v=dropWaste(s); return isSlotWord(v) ? '' : v; }
+
 function parseCell(text){
   const raw=(text||'').trim();
   if(!raw) return null;
-  const lines=raw.split('\n').map(s=>s.replace(/\s+/g,' ').trim()).filter(Boolean);
+  const lines=raw.split('\n').map(s=>s.replace(/\s+/g,' ').trim())
+                 .filter(x=>x && !isSlotWord(x.replace(/^[\/／]\s*/,'')));
+  if(!lines.length) return null;
   const main=lines[0];
   const extra=lines.slice(1).map(s=>s.replace(/^[\/／]\s*/,'')).join(' ').trim();
-  const seg=main.split(/[\/／]/).map(s=>s.trim()).filter(Boolean);
-  // 현장 = 첫 조각에서 괄호 설명 제거
-  let site=(seg[0]||'').replace(/[（(\[][^)）\]]*[)）\]]/g,'').trim() || (seg[0]||'');
-  const loads=[]; let m; LOAD_RE.lastIndex=0;
-  while((m=LOAD_RE.exec(main))) loads.push(m[1]+m[2]);
-  const hasLoad=/상\s*차/.test(main);
-  let load='';
-  if(loads.length) load='🚛'.repeat(Math.min(loads.length,4))+' '+loads.join(' ')+(hasLoad?' 상차':'');
-  else if(hasLoad) load='상차';
-  if(extra) load = load ? load+' · '+extra : extra;
-  return { site, load };
+  /* 원문을 그대로 쓰되 폐기물 종류 조각만 뿑는다 */
+  return { site: dropWaste(main), load: extra };
 }
 
 function genFromGrid(){
@@ -923,8 +1059,9 @@ function schedTitle(){
 }
 
 function schedGroups(o){
+  /* 현장·상차·메모가 모두 비면 그 시간대는 카톡에 넣지 않는다 */
   const use=state.entries.filter(e=>
-    ((e.site||'').trim() || (e.load||'').trim() || (e.note||'').trim())
+    (clean(e.site) || clean(e.load) || noteLines(e).length)
     && (!o.skip || (e.drv||'').trim()));
   const g=new Map();
   use.forEach(e=>{
@@ -935,20 +1072,27 @@ function schedGroups(o){
   const si=x=>{ const i=state.slots.indexOf((x||'').trim()); return i<0?99:i; };
   return [...g.keys()]
     .sort((a,b)=>(a==='미배치')-(b==='미배치'))
-    .map(name=>({ name, label: name==='미배치'?'미배치':callName(name,o.short),
-                  list: g.get(name).slice().sort((a,b)=>si(a.slot)-si(b.slot)) }));
+    .map(name=>{
+      const list=g.get(name).slice().sort((a,b)=>si(a.slot)-si(b.slot));
+      /* 기사별 차량번호 · 한 대뿐이면 머리글에 [1936]으로 붙이고 아래 줄에선 뺀다 */
+      const vehs=[...new Set(list.map(e=>(e.veh||'').trim()).filter(Boolean))];
+      const headVeh=(name!=='미배치' && o.veh && vehs.length===1) ? vehs[0] : '';
+      const base=name==='미배치'?'미배치':callName(name,o.short);
+      return { name, label: base + (headVeh?'['+headVeh+']':''), headVeh, list };
+    });
 }
 
-function entryHead(e,o){
-  const p=[(e.slot||'').trim(), (e.site||'').trim()];
-  if(o.veh && (e.veh||'').trim()) p.push(e.veh.trim());
+function entryHead(e,o,g){
+  const p=[(e.slot||'').trim(), clean(e.site)];
+  if(o.veh && !(g&&g.headVeh) && (e.veh||'').trim()) p.push(e.veh.trim());
   const slot=p.shift();
   const rest=p.filter(Boolean).join(' ');
   return slot ? (rest ? slot+'  '+rest : slot) : rest;
 }
 
 function noteLines(e){
-  return (e.note||'').split('\n').map(x=>x.replace(/\s+$/,'')).filter(x=>x.trim());
+  return (e.note||'').split('\n').map(x=>x.replace(/\s+$/,''))
+           .filter(x=>x.trim() && !isSlotWord(x));
 }
 
 function buildText(){
@@ -963,15 +1107,18 @@ function buildText(){
     groups.forEach(g=>{
       s += '\n■ ' + g.label + '\n';
       g.list.forEach(e=>{
-        const head=entryHead(e,o);
-        if(head) s += head + '\n';
-        const ld=(e.load||'').trim();
-        if(ld) s += '   ' + ld + '\n';
+        const head=entryHead(e,o,g);
+        let ld=clean(e.load);
         const nl=noteLines(e);
-        if(nl.length){
-          s += '   📋 ' + nl[0].trim() + '\n';
-          for(let i=1;i<nl.length;i++) s += '      ' + nl[i].trim() + '\n';
+        /* 현장·차량이 없어 시간대만 덩그러니 남으면 아랫줄과 한 줄로 붙인다 */
+        let lead=head, n0=0;
+        if(head && head===(e.slot||'').trim()){
+          if(ld){ lead=head+'  '+ld; ld=''; }
+          else if(nl.length){ lead=head+'  📋 '+nl[0].trim(); n0=1; }
         }
+        if(lead) s += lead + '\n';
+        if(ld) s += '   ' + ld + '\n';
+        for(let i=n0;i<nl.length;i++) s += (i===0 ? '   📋 ' : '      ') + nl[i].trim() + '\n';
       });
     });
     const notice=(state.notice||'').trim();
@@ -986,11 +1133,13 @@ function buildText(){
   groups.forEach(g=>{
     s += '\n##' + g.label + '\n';
     g.list.forEach(e=>{
-      let line=entryHead(e,o);
-      const ld=(e.load||'').trim();
+      let line=entryHead(e,o,g);
+      const ld=clean(e.load);
       if(ld) line += (line?'  ':'') + ld;
-      if(line) s += line + '\n';
       const nl=noteLines(e);
+      /* 시간대만 남았고 메모가 한 줄이면 같은 줄에 붙인다 */
+      if(nl.length===1 && line===(e.slot||'').trim()){ s += line + '  📋 ' + nl[0].trim() + '\n'; return; }
+      if(line) s += line + '\n';
       if(nl.length) s += (nl.length>1 ? '📋\n'+nl.join('\n') : '📋 '+nl[0]) + '\n';
     });
   });
@@ -1126,7 +1275,7 @@ function renderSched(){
     }
     const el=document.createElement('div');
     el.className='item'+((e.drv||'').trim()?'':' none');
-    const head=[esc((e.slot||'').trim()), esc((e.site||'').trim()||'현장 미입력')].filter(Boolean).join(' · ');
+    const head=[esc((e.slot||'').trim()), esc((e.site||'').trim())].filter(Boolean).join(' · ');
     el.innerHTML=`<div class="ihead">
         <span class="vno" style="font-size:14px">${head}</span>
         ${(e.veh||'').trim()?`<span class="vkind">${esc(e.veh)}</span>`:''}
@@ -1172,11 +1321,88 @@ function renderSummary(){
   $('#hSub').textContent = (state.company?state.company+' · ':'')
     + (d&&!isNaN(d) ? `${d.getMonth()+1}월 ${d.getDate()}일(${DOW[d.getDay()]})` : '날짜 미정');
 }
-function renderOut(){ $('#out').textContent=buildText(); renderSummary(); }
+function renderOut(){ $('#out').textContent=outText(); renderEditUI(); renderSummary(); }
+
+/* ── 배차 이모지 ── */
+const EMOJI_SETS = [
+  { g:'차량', list:['🚛','🚚','🏗️','♻️','🗑️','📦'] },
+  { g:'공지', list:['⚠️','📢','❗','⏰','📋','✅','🙏','📍'] }
+];
+function renderEmoji(){
+  const box=$('#emojiBar'); if(!box) return;
+  box.innerHTML='';
+  EMOJI_SETS.forEach(set=>{
+    const lab=document.createElement('span');
+    lab.className='egrp'; lab.textContent=set.g;
+    box.appendChild(lab);
+    set.list.forEach(ch=>{
+      const b=document.createElement('button');
+      b.type='button'; b.textContent=ch; b.title=ch+' 넣기';
+      b.onclick=()=>insertEmoji(ch);
+      box.appendChild(b);
+    });
+  });
+}
+/* 편집 중이 아니면 편집을 켜고, 커서 자리에 이모지를 넣는다 */
+function insertEmoji(ch){
+  const ta=$('#outEdit'); if(!ta) return;
+  if(ta.classList.contains('hide')) editMode(true);
+  const a=ta.selectionStart==null ? ta.value.length : ta.selectionStart;
+  const b=ta.selectionEnd==null ? a : ta.selectionEnd;
+  ta.value = ta.value.slice(0,a) + ch + ta.value.slice(b);
+  const p=a+ch.length;
+  ta.focus(); ta.setSelectionRange(p,p);
+  fitEdit();
+}
+
+/* ── 직접 수정 ── */
+function isEdited(){ return typeof state.custom==='string'; }
+function outText(){ return isEdited() ? state.custom : buildText(); }
+function fitEdit(){ const ta=$('#outEdit'); ta.style.height='auto'; ta.style.height=ta.scrollHeight+'px'; }
+function editMode(on){
+  if(!$('#kkBox')) return;
+  $('#kkBox').classList.toggle('editing', on);
+  $('#out').classList.toggle('hide', on);
+  $('#outEdit').classList.toggle('hide', !on);
+  $('#btnEdit').classList.toggle('hide', on);
+  $('#btnEditSave').classList.toggle('hide', !on);
+  $('#btnEditCancel').classList.toggle('hide', !on);
+  if(on){
+    const ta=$('#outEdit');
+    ta.value=outText(); fitEdit(); ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
+}
+function saveEdit(){
+  const v=$('#outEdit').value, auto=buildText();
+  if(v.trim()===auto.trim()){ state.custom=null; state.customBase=null; toast('바뀐 내용이 없습니다'); }
+  else { state.custom=v; state.customBase=auto; toast('수정한 내용으로 보냅니다'); }
+  save(); editMode(false); renderOut();
+}
+function cancelEdit(){ editMode(false); renderOut(); }
+function resetEdit(){
+  const stale = isEdited() && state.customBase!==buildText();
+  if(!confirm(stale ? '직접 수정한 내용을 버리고 바뀐 일정으로 다시 만듭니다.'
+                    : '직접 수정한 내용을 버리고 자동 생성으로 되돌립니다.')) return;
+  state.custom=null; state.customBase=null; save(); editMode(false); renderOut();
+  toast(stale ? '새 일정으로 다시 만들었습니다' : '자동 생성으로 되돌렸습니다');
+}
+function renderEditUI(){
+  if(!$('#kkBox')) return;
+  const ed=isEdited(), stale = ed && state.customBase!==buildText();
+  $('#kkFlag').classList.toggle('hide', !ed);
+  if(ed){
+    $('#kkFlagMsg').textContent = stale
+      ? '⚠️ 일정표가 바뀌었습니다 — 아래는 수정했던 내용 그대로입니다'
+      : '✏️ 직접 수정한 내용을 보냅니다';
+    $('#btnEditReset').textContent = stale ? '새 일정으로 다시 만들기' : '자동으로 되돌리기';
+  }
+}
+
 
 /* ── 공유 ── */
 async function copyOut(){
-  const t=buildText();
+  const t=outText();
   try{ await navigator.clipboard.writeText(t); toast('복사했습니다 · 단톡방에 붙여넣으세요'); return; }catch(e){}
   const ta=document.createElement('textarea');
   ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
@@ -1186,7 +1412,7 @@ async function copyOut(){
   ta.remove();
 }
 async function shareOut(){
-  const t=buildText();
+  const t=outText();
   if(navigator.share){
     try{ await navigator.share({ text:t }); return; }
     catch(e){ if(e && e.name==='AbortError') return; }
@@ -1201,6 +1427,7 @@ function go(p){
   document.querySelectorAll('.page').forEach(s=>s.classList.toggle('on', s.id==='p-'+p));
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on', b.dataset.p===p));
   window.scrollTo(0,0);
+  if(p!=='share') editMode(false);
   if(p==='share') renderOut();
 }
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.p));
@@ -1263,6 +1490,16 @@ document.querySelectorAll('.chip[data-opt]').forEach(c=>c.onclick=()=>{
 });
 $('#btnCopy').onclick=copyOut;
 $('#btnShare').onclick=shareOut;
+
+$('#btnFixAdd').onclick=()=>{ fixes.push({from:'',to:''}); saveFixes(); renderFixes(); };
+$('#btnFixNow').onclick=fixNow;
+renderEmoji();
+$('#btnEdit').onclick=()=>editMode(true);
+$('#btnEditSave').onclick=saveEdit;
+$('#btnEditCancel').onclick=cancelEdit;
+$('#btnEditReset').onclick=resetEdit;
+$('#outEdit').oninput=fitEdit;
+
 
 /* ── 설정 ── */
 $('#btnSetup').onclick=()=>$('#dlgSetup').showModal();

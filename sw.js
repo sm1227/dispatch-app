@@ -1,6 +1,6 @@
 /* 배차 관리 PWA 서비스워커
    앱을 수정한 뒤에는 아래 VERSION 숫자를 올려야 사용자에게 새 버전이 내려갑니다. */
-const VERSION = 'v1';
+const VERSION = 'v7';
 const CACHE = 'dispatch-' + VERSION;
 const SHELL = [
   './',
